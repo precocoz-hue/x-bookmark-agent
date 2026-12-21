@@ -7,3 +7,5 @@ httpx
 beautifulsoup4
 openai
 google-genai
+scikit-learn
+numpy
