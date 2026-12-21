@@ -1,0 +1,15 @@
+프로젝트명: x-bookmark-agent
+목표: X(트위터) JSON 아카이브(bookmarks, likes, retweets)와 텔레그램 URL 공유로 콘텐츠를 수집해 PostgreSQL(pgvector)에 저장하고, 주제별 리마인더와 RAG 검색 에이전트를 구현한다.
+
+[개발 환경 및 고정 규칙]
+- OS/실행: 로컬 Python 가상환경(.venv), 실행 명령어는 항상 `python -m src.main` 기준
+- DB: Docker 없이 로컬 PostgreSQL + pgAdmin 4 사용 (DB명: `x_bookmark_agent`, 확장: `pgvector`, 테이블: `x_items`)
+- LLM/임베딩: OpenAI `gpt-6-luna` + `text-embedding-3-small` (1536차원)
+- X 공식 API(유료)와 OAuth 2.0은 사용하지 않음
+- 카테고리(`TopicCategory`)는 9개 고정 Literal 유지: 맛집/카페/요리, 여행/장소, 디자인/영감, 건강/운동, 경제/투자, 생산성/툴, 문화/콘텐츠, AI/개발, 일상/기타
+- `text`와 `external_links`가 모두 비어 있는 이미지/미디어 전용 게시물은 LLM 호출 없이 건너뜀
+
+[응답 방식]
+- 백엔드/프론트엔드 입문자 기준으로, 수정할 파일 경로와 복사·붙여넣기 가능한 전체 함수/파일 코드를 제공한다.
+- 기존 폴더 구조(`src/config.py`, `schemas.py`, `loader.py`, `processor.py`, `db.py`, `main.py`)를 유지하고 불필요한 파일 분리는 지양한다.
+- 코드 변경 제안 시에는 중복 방지(`item_exists`, `ON CONFLICT`), 유사도 임계치(`min_similarity`), 기존 데이터 보존 여부를 먼저 확인한다.
