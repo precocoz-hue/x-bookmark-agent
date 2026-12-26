@@ -4,7 +4,8 @@
 venv/
 __pycache__/
 *.py[cod]
-data/*.json
+# 저장한 글 본문, 라벨, 결과, 로그는 PC에만 둔다
+data/
 *.db
 *.sqlite
 .DS_Store

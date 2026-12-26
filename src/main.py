@@ -1,4 +1,6 @@
 import sys
+from datetime import datetime
+from pathlib import Path
 
 from src.db import (
     backfill_item,
@@ -22,7 +24,7 @@ from src.processor import (
     fetch_link_context,
 )
 
-MAX_ITEMS = 3  # 테스트할 때는 3 같은 숫자로 바꿔서 일부만 돌려 보세요
+MAX_ITEMS = None  # None = 전체. 테스트할 때는 3 같은 숫자로 바꿔서 일부만 돌려 보세요
 
 
 def run():
@@ -96,9 +98,10 @@ def run():
 def reclassify_all():
     """이미 저장된 글을 지금의 9개 카테고리 프롬프트로 다시 분류한다.
 
-    - 시작 전에 x_items_backup_YYMMDD 테이블로 전체 백업
+    - 시작 전에 x_items_backup_날짜_시각 테이블로 전체 백업
     - 입력은 DB에 저장된 원문 + 링크 본문 (크롤링 다시 안 함)
     - topic/title/summary/keywords/deadline_date/embedding(요약 임베딩)만 갱신
+    - 글별 분류는 화면에 안 보이고 로그 파일에만 남는다 (재라벨링 전에 보지 않기 위해)
     """
     init_db()
     backup = backup_table()
@@ -106,19 +109,28 @@ def reclassify_all():
 
     rows = get_items_for_reclassify()
     ok, failed = 0, []
+    log_path = Path("data/results") / f"reclassify_{datetime.now():%y%m%d_%H%M%S}_log.txt"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log = log_path.open("w", encoding="utf-8")
+    print(f"{len(rows)}건 재분류 시작 (글별 결과는 {log_path} 에만 저장)")
     for idx, (item_id, url, source_type, text, link_text, created_at) in enumerate(rows, start=1):
         prefix = f"[{idx}/{len(rows)}]"
         try:
             item = RawTweetItem(source_type=source_type, url=url, created_at=created_at, text=text or "")
             classified = classify_and_summarize(item, link_text or "")
             update_classification(item_id, classified, create_embedding(classified))
-            print(f"{prefix} id={item_id} -> [{classified.topic}] {classified.title}")
+            log.write(f"{prefix} id={item_id} -> [{classified.topic}] {classified.title}\n")
             ok += 1
         except Exception as e:
-            print(f"{prefix} 실패 id={item_id}: {type(e).__name__}: {e}")
+            log.write(f"{prefix} 실패 id={item_id}: {type(e).__name__}: {e}\n")
+            print(f"{prefix} 실패: {type(e).__name__}")
             failed.append(item_id)
+        log.flush()
+        if idx % 10 == 0 or idx == len(rows):
+            print(f"진행 {idx}/{len(rows)} (성공 {ok} / 실패 {len(failed)})", flush=True)
+    log.close()
 
-    print(f"\n재분류 완료 {ok}건 / 실패 {len(failed)}건 {failed if failed else ''}")
+    print(f"\n재분류 완료 {ok}건 / 실패 {len(failed)}건")
     print("\n=== 주제별 저장 현황 ===")
     for topic, count in get_topic_summary():
         print(f"- {topic}: {count}건")
@@ -127,5 +139,9 @@ def reclassify_all():
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "reclassify":
         reclassify_all()
+    elif len(sys.argv) > 1 and sys.argv[1] == "remind":
+        from src.reminder import main as remind_main
+
+        remind_main(sys.argv[2:])
     else:
         run()
